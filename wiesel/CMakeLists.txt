@@ -304,6 +304,11 @@ if (IOS)
     target_link_libraries(wiesel PUBLIC "-framework Metal"
             "-framework QuartzCore" "-framework IOSurface")
 endif()
+if (APPLE)
+    # Knows which servers to trust
+    target_link_libraries(wiesel PUBLIC "-framework CoreFoundation"
+            "-framework Security")
+endif()
 
 function(_hash s outvar)
     string(MD5 _h "${s}")

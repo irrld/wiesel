@@ -25,6 +25,7 @@
 
 #include <charconv>
 
+#include "networking/w_apple_trust.h"
 #include "util/w_logger.h"
 #include "util/w_random.h"
 
@@ -139,6 +140,45 @@ std::string LastTlsError(BIO* bio) {
   return reason != nullptr ? reason : kConnectionFailed;
 }
 
+#ifdef __APPLE__
+// Takes the place of OpenSSL's own check, which has nobody to trust there.
+int VerifyWithApple(X509_STORE_CTX* store, void*) {
+  auto* ssl = static_cast<SSL*>(X509_STORE_CTX_get_ex_data(
+      store, SSL_get_ex_data_X509_STORE_CTX_idx()));
+  X509_VERIFY_PARAM* checks = SSL_get0_param(ssl);
+  std::string host;
+  if (const char* name = X509_VERIFY_PARAM_get0_host(checks, 0)) {
+    host = name;
+  } else if (char* address = X509_VERIFY_PARAM_get1_ip_asc(checks)) {
+    host = address;
+    OPENSSL_free(address);
+  }
+
+  std::vector<std::string> certificates;
+  const auto add = [&certificates](X509* certificate) {
+    std::string der(std::max(i2d_X509(certificate, nullptr), 0), '\0');
+    auto* out = reinterpret_cast<unsigned char*>(der.data());
+    i2d_X509(certificate, &out);
+    certificates.push_back(std::move(der));
+  };
+  X509* own = X509_STORE_CTX_get0_cert(store);
+  if (own != nullptr) {
+    add(own);
+  }
+  STACK_OF(X509)* others = X509_STORE_CTX_get0_untrusted(store);
+  for (int i = 0; i < sk_X509_num(others); i++) {
+    if (sk_X509_value(others, i) != own) {
+      add(sk_X509_value(others, i));
+    }
+  }
+  const bool is_trusted =
+      own != nullptr && IsTrustedByApple(certificates, host);
+  X509_STORE_CTX_set_error(
+      store, is_trusted ? X509_V_OK : X509_V_ERR_CERT_UNTRUSTED);
+  return is_trusted ? 1 : 0;
+}
+#endif
+
 // Null when OpenSSL cannot work here, as without random numbers.
 SSL_CTX* TlsContext() {
   static SSL_CTX* context = []() -> SSL_CTX* {
@@ -151,6 +191,9 @@ SSL_CTX* TlsContext() {
     }
     SSL_CTX_set_min_proto_version(created, TLS1_2_VERSION);
     SSL_CTX_set_verify(created, SSL_VERIFY_PEER, nullptr);
+#ifdef __APPLE__
+    SSL_CTX_set_cert_verify_callback(created, VerifyWithApple, nullptr);
+#endif
     SSL_CTX_set_default_verify_paths(created);
 #ifdef _WIN32
     SSL_CTX_load_verify_store(created, "org.openssl.winstore://");
