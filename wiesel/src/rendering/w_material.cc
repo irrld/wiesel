@@ -181,11 +181,28 @@ Material::GetTextureSlots() const {
           &albedo_map,   &roughness_map, &metallic_map, &opacity_map};
 }
 
+// Nothing else tells when one is read as a color, only the light looks odd.
+static void CheckNormalMap(const TextureSlot& slot,
+                           const std::string& material) {
+  if (!slot.cached || (slot.cached->format_ != VK_FORMAT_R8G8B8A8_SRGB &&
+                       slot.cached->format_ != VK_FORMAT_BC7_SRGB_BLOCK)) {
+    return;
+  }
+  const AssetMetadata* asset =
+      Engine::asset_manager().GetMetadata(slot.handle);
+  LOG_WARN("{}, the normal map of {}, is read as a color. Its color space has "
+           "to be Linear.",
+           asset ? asset->virtual_source_path : "A texture", material);
+}
+
 void Material::ResolveTextures() {
   for (const TextureSlot* slot : GetTextureSlots()) {
     std::shared_ptr<Texture> texture;
     if (slot->Resolve(texture)) {
       texture_version++;
+      if (slot == &normal_map) {
+        CheckNormalMap(normal_map, name);
+      }
     }
   }
 }

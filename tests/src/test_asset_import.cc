@@ -13,6 +13,7 @@
 #include <thread>
 
 #include "asset/w_asset_links.h"
+#include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
 #include "asset/w_model_loader.h"
 #include "rendering/w_skybox.h"
@@ -38,6 +39,40 @@ WIESEL_TEST(ImportedAssetKeepsItsHandleWhenItMoves) {
   EXPECT_TRUE(meta && meta->name == "b");
   EXPECT_TRUE(manager.FindBySourcePath("app://sounds/b.wav") == handle);
   EXPECT_TRUE(!manager.FindBySourcePath("app://a.wav").IsValid());
+}
+
+// Any other setting of a normal map, such as its group, once made a color of
+// it.
+WIESEL_TEST(KindOfATextureIsGuessedUnlessItIsSaid) {
+  ImportFolder folder("kind");
+  InitializeAssetRegistry();
+  const auto import = [&folder](const std::string& name,
+                                const std::string& properties) {
+    folder.Write(name, "picture");
+    if (!properties.empty()) {
+      folder.Write(name + ".meta", R"({"handle": ")" +
+                                       AssetHandle::Generate().ToString() +
+                                       R"(", "properties": )" + properties +
+                                       "}");
+    }
+    const AssetHandle handle = folder.Import(name, AssetType::Texture);
+    return *Engine::asset_manager()
+                .GetMetadata(handle)
+                ->GetProperties<TextureAssetProperties>();
+  };
+  EXPECT_TRUE(!import("a_normal.png", "").IsSrgb());
+  EXPECT_TRUE(import("a_color.png", "").IsSrgb());
+
+  const TextureAssetProperties grouped =
+      import("b_Normal.png", R"({"group": "character"})");
+  EXPECT_TRUE(!grouped.IsSrgb() && grouped.group == TextureGroup::Character);
+  EXPECT_TRUE(grouped.asset_type == TextureAssetType::NormalMap);
+  EXPECT_TRUE(import("b_color.png", R"({"group": "character"})").IsSrgb());
+
+  // What is said counts, whatever the name is.
+  EXPECT_TRUE(import("c_normal.png", R"({"color_space": 1})").IsSrgb());
+  EXPECT_TRUE(!import("c_color.png", R"({"color_space": 2})").IsSrgb());
+  EXPECT_TRUE(import("d_normal.png", R"({"asset_type": 0})").IsSrgb());
 }
 
 WIESEL_TEST(CopyWithTheSameHandleIsLeftOut) {

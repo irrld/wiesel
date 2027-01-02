@@ -14,6 +14,8 @@
 
 #include "game/w_game_loader.h"
 
+#include <algorithm>
+#include <array>
 #include <nlohmann/json.hpp>
 
 #include "asset/w_asset_manager.h"
@@ -30,6 +32,24 @@
 #include "w_engine.h"
 
 namespace wiesel {
+
+// For a texture whose .meta says neither. A picture that is no color looks
+// wrong as one, and its name usually tells.
+static void GuessTextureKind(const std::string& name,
+                             TextureAssetProperties& properties) {
+  std::string lower = name;
+  std::ranges::transform(lower, lower.begin(), ::tolower);
+  constexpr std::array kDataNames = {"normal",    "roughness", "metallic",
+                                     "metalness", "height",    "ao"};
+  const bool is_data = std::ranges::any_of(
+      kDataNames,
+      [&lower](const char* part) { return lower.contains(part); });
+  if (is_data) {
+    properties.asset_type = TextureAssetType::NormalMap;
+  }
+  properties.color_space =
+      is_data ? TextureColorSpace::Linear : TextureColorSpace::Srgb;
+}
 
 AssetHandle GameLoader::ImportAsset(const std::string& name, AssetType type,
                                     const std::string& vfs_path) {
@@ -58,28 +78,14 @@ AssetHandle GameLoader::ImportAsset(const std::string& name, AssetType type,
     if (metadata) {
       const auto* desc = AssetRegistry::Get(type);
       if (desc && desc->HasProperties()) {
-        if (!meta_data.properties.empty()) {
-          metadata->properties =
-              desc->DeserializeProperties(meta_data.properties);
-        } else {
-          metadata->properties = desc->CreateProperties();
-          if (type == AssetType::Texture) {
-            auto* tp = static_cast<TextureAssetProperties*>(
-                metadata->properties.get());
-            std::string nl = name;
-            std::ranges::transform(nl, nl.begin(), ::tolower);
-            if (nl.find("normal") != std::string::npos ||
-                nl.find("roughness") != std::string::npos ||
-                nl.find("metallic") != std::string::npos ||
-                nl.find("metalness") != std::string::npos ||
-                nl.find("height") != std::string::npos ||
-                nl.find("ao") != std::string::npos) {
-              tp->asset_type = TextureAssetType::NormalMap;
-              tp->color_space = TextureColorSpace::Linear;
-            } else {
-              tp->color_space = TextureColorSpace::Srgb;
-            }
-          }
+        const nlohmann::json& saved = meta_data.properties;
+        metadata->properties = saved.empty()
+                                   ? desc->CreateProperties()
+                                   : desc->DeserializeProperties(saved);
+        if (type == AssetType::Texture && !saved.contains("asset_type") &&
+            !saved.contains("color_space")) {
+          GuessTextureKind(name, *static_cast<TextureAssetProperties*>(
+                                     metadata->properties.get()));
         }
       }
     }
