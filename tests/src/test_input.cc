@@ -244,10 +244,29 @@ WIESEL_TEST(CapturedInputLetsGoOfEverything) {
   EXPECT_TRUE(input.IsKeyPressed(KeyD));
 }
 
+WIESEL_TEST(HapticPatternsStayWithinWhatADeviceTakes) {
+  constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+  const std::vector<HapticEvent> pattern = {
+      {.time = 0.1f, .duration = 0.2f, .intensity = 0.3f, .sharpness = 0.4f},
+      {.time = -1.0f, .duration = 99.0f, .intensity = 7.0f, .sharpness = -2.0f},
+      {.time = 0.5f, .duration = 0.0f, .intensity = 0.0f, .sharpness = 1.0f},
+      {.time = 0.5f, .duration = 0.0f, .intensity = kNan, .sharpness = 1.0f},
+      {.time = kNan, .duration = 0.0f, .intensity = 1.0f, .sharpness = 1.0f}};
+  const std::vector<HapticEvent> cleaned = CleanHaptics(pattern);
+  EXPECT_TRUE(cleaned.size() == 2);
+  EXPECT_TRUE(cleaned[0].time == 0.1f && cleaned[0].duration == 0.2f);
+  EXPECT_TRUE(cleaned[0].intensity == 0.3f && cleaned[0].sharpness == 0.4f);
+  EXPECT_TRUE(cleaned[1].time == 0.0f && cleaned[1].duration == 30.0f);
+  EXPECT_TRUE(cleaned[1].intensity == 1.0f && cleaned[1].sharpness == 0.0f);
+  EXPECT_TRUE(CleanHaptics({}).empty());
+}
+
 // What a made up gamepad was told last.
 struct Motors {
   uint16_t low = 0;
   uint16_t high = 0;
+  uint16_t left = 0;
+  uint16_t right = 0;
   int calls = 0;
 };
 
@@ -267,7 +286,16 @@ WIESEL_TEST(GamepadRumblesUntilItIsToldNotTo) {
   description.userdata = &motors;
   description.Rumble = [](void* data, Uint16 low, Uint16 high) {
     auto& told = *static_cast<Motors*>(data);
-    told = {low, high, told.calls + 1};
+    told.low = low;
+    told.high = high;
+    told.calls++;
+    return true;
+  };
+  description.RumbleTriggers = [](void* data, Uint16 left, Uint16 right) {
+    auto& told = *static_cast<Motors*>(data);
+    told.left = left;
+    told.right = right;
+    told.calls++;
     return true;
   };
   const int jid = static_cast<int>(SDL_AttachVirtualJoystick(&description));
@@ -279,7 +307,10 @@ WIESEL_TEST(GamepadRumblesUntilItIsToldNotTo) {
     window.OnUpdate();
   };
   window.OnUpdate();
-  auto still = [&motors] { return motors.low == 0 && motors.high == 0; };
+  auto still = [&motors] {
+    return motors.low == 0 && motors.high == 0 && motors.left == 0 &&
+           motors.right == 0;
+  };
 
   // Not while somebody uses another window.
   window.RumbleGamepad(jid, 1.0f, 0.5f, 10.0f);
@@ -310,12 +341,25 @@ WIESEL_TEST(GamepadRumblesUntilItIsToldNotTo) {
   window.StopRumble();
   EXPECT_TRUE(still());
 
+  // The triggers go by themselves.
+  EXPECT_TRUE(window.HasTriggerRumble(jid));
+  window.RumbleTriggers(jid, 0.5f, 1.0f, 10.0f);
+  EXPECT_TRUE(motors.left == 32767 && motors.right == 65535);
+  EXPECT_TRUE(motors.low == 0 && motors.high == 0);
+  window.RumbleGamepad(jid, 1.0f, 0.0f, 0.0f);
+  EXPECT_TRUE(!still());
+  send(SDL_EVENT_WINDOW_FOCUS_LOST);
+  EXPECT_TRUE(still());
+  send(SDL_EVENT_WINDOW_FOCUS_GAINED);
+
   // One that is gone, and one that never was.
   SDL_DetachVirtualJoystick(jid);
   window.OnUpdate();
   const int calls = motors.calls;
   window.RumbleGamepad(jid, 1.0f, 1.0f, 1.0f);
   window.RumbleGamepad(jid + 100, 1.0f, 1.0f, 1.0f);
+  window.RumbleTriggers(jid, 1.0f, 1.0f, 1.0f);
+  EXPECT_TRUE(!window.HasTriggerRumble(jid));
   EXPECT_TRUE(motors.calls == calls);
   SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
   SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);

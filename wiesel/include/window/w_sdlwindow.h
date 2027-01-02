@@ -56,9 +56,11 @@ class SdlAppWindow : public AppWindow {
   std::string GetClipboardText() override;
   std::string GetKeyName(KeyCode key) override;
   void RumbleGamepad(int jid, float low, float high, float seconds) override;
+  bool HasTriggerRumble(int jid) const override;
+  void RumbleTriggers(int jid, float left, float right, float seconds) override;
   void StopRumble() override;
-  bool CanVibrate() const override;
-  void Vibrate(float low, float high, float seconds) override;
+  bool HasHaptics() override;
+  void PlayHaptics(std::span<const HapticEvent> pattern) override;
 
   void SetCustomCursor(const uint8_t* pixels, int width, int height,
                        int hotspot_x, int hotspot_y) override;
@@ -80,6 +82,12 @@ class SdlAppWindow : public AppWindow {
   void SendTouch(const Finger& finger, TouchPhase phase);
   // For when their positions mean something else from now on.
   void CancelFingers();
+  using RumbleFn = bool (*)(SDL_Gamepad*, Uint16, Uint16, Uint32);
+  void RunMotors(RumbleFn rumble, int jid, float first, float second,
+                 float seconds);
+  SDL_Gamepad* FindGamepad(int jid) const;  // null when it is gone
+  // While the window has the focus and somebody uses them.
+  void KeepHapticsReady();
   // Hears of the background at once, a phone does not wait for the next poll.
   static bool WatchEvents(void* self, SDL_Event* event);
   void TrackBackground(uint32_t event_type);
@@ -118,6 +126,7 @@ class SdlAppWindow : public AppWindow {
 
   std::unordered_map<SDL_JoystickID, GamepadState> gamepads_;
   bool focused_ = false;
+  bool uses_haptics_ = false;
   bool in_background_ = false;
 };
 }  // namespace wiesel

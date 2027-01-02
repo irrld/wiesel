@@ -11,12 +11,14 @@
 
 #pragma once
 
+#include <span>
 #include <utility>
 
 #include "events/w_events.h"
 #include "util/w_logger.h"
 #include "util/w_utils.h"
 #include "w_pch.h"
+#include "window/w_haptics.h"
 
 namespace wiesel {
 using WindowEventFn = std::function<void(Event&)>;
@@ -142,12 +144,19 @@ class AppWindow {
   // the time is over, the window loses the focus or the gamepad is gone.
   virtual void RumbleGamepad(int jid, float low, float high, float seconds) {}
 
-  // Also stops Vibrate.
+  // The same for the motors in the two triggers. Few gamepads have them.
+  virtual bool HasTriggerRumble(int jid) const { return false; }
+  virtual void RumbleTriggers(int jid, float left, float right,
+                              float seconds) {}
+
+  // Stops all motors, those of the device itself as well.
   virtual void StopRumble() {}
 
-  // The same for the device the game runs on, a phone in the hands.
-  virtual bool CanVibrate() const { return false; }
-  virtual void Vibrate(float low, float high, float seconds) {}
+  // Plays a pattern on the device in the hands, instead of what it still
+  // played. An empty one only stops that. A device that is asked whether it can
+  // stays ready to play from then on, as it would be late otherwise.
+  virtual bool HasHaptics() { return false; }
+  virtual void PlayHaptics(std::span<const HapticEvent> pattern) {}
 
   virtual void GetCursorDelta(double& dx, double& dy) {
     dx = 0;

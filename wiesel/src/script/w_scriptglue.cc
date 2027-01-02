@@ -637,13 +637,48 @@ void Internals_Input_Rumble(int gamepad_index, float low, float high,
   }
 }
 
+bool Internals_Input_HasTriggerRumble(int gamepad_index) {
+  const GamepadState& gamepad = Engine::input().GetGamepadState(gamepad_index);
+  return gamepad.connected && Engine::window() &&
+         Engine::window()->HasTriggerRumble(gamepad.jid);
+}
+
+void Internals_Input_RumbleTriggers(int gamepad_index, float left, float right,
+                                    float seconds) {
+  const GamepadState& gamepad = Engine::input().GetGamepadState(gamepad_index);
+  if (gamepad.connected && Engine::window()) {
+    Engine::window()->RumbleTriggers(gamepad.jid, left, right, seconds);
+  }
+}
+
+bool Internals_Input_HasHaptics() {
+  return Engine::window() && Engine::window()->HasHaptics();
+}
+
+void Internals_Input_PlayHaptics(MonoArray* pattern) {
+  if (!Engine::window()) {
+    return;
+  }
+  std::span<const HapticEvent> events;
+  if (pattern != nullptr && mono_array_length(pattern) > 0) {
+    events = {mono_array_addr(pattern, HapticEvent, 0),
+              mono_array_length(pattern)};
+  }
+  Engine::window()->PlayHaptics(events);
+}
+
+// For scripts that do not play patterns yet. To be removed.
 bool Internals_Input_CanVibrate() {
-  return Engine::window() && Engine::window()->CanVibrate();
+  return Internals_Input_HasHaptics();
 }
 
 void Internals_Input_Vibrate(float low, float high, float seconds) {
+  constexpr float kTapSeconds = 0.06f;
   if (Engine::window()) {
-    Engine::window()->Vibrate(low, high, seconds);
+    const HapticEvent event = {.duration = seconds < kTapSeconds ? 0.0f : seconds,
+                               .intensity = std::max(low, high),
+                               .sharpness = 0.5f};
+    Engine::window()->PlayHaptics({&event, 1});
   }
 }
 
@@ -5190,6 +5225,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_IsGamepadConnected);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
   WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
+  WIESEL_ADD_INTERNAL_CALL(Input_HasTriggerRumble);
+  WIESEL_ADD_INTERNAL_CALL(Input_RumbleTriggers);
+  WIESEL_ADD_INTERNAL_CALL(Input_HasHaptics);
+  WIESEL_ADD_INTERNAL_CALL(Input_PlayHaptics);
   WIESEL_ADD_INTERNAL_CALL(Input_CanVibrate);
   WIESEL_ADD_INTERNAL_CALL(Input_Vibrate);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);

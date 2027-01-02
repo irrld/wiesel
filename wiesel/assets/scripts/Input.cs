@@ -184,6 +184,26 @@ namespace WieselEngine
         }
     }
 
+    /// <summary>
+    /// One thing to feel in a pattern, see Input.PlayHaptics. Several can run at
+    /// once.
+    /// </summary>
+    // Order as in w_haptics.h.
+    public struct HapticEvent
+    {
+        /// <summary>In seconds after the pattern started.</summary>
+        public float Time;
+
+        /// <summary>In seconds. 0 is a single tap, others fade out at the end.</summary>
+        public float Duration;
+
+        /// <summary>How strong, from 0 to 1.</summary>
+        public float Intensity;
+
+        /// <summary>From 0 for dull to 1 for crisp.</summary>
+        public float Sharpness;
+    }
+
     public class Input
     {
         public static float GetAxis(string axis)
@@ -330,6 +350,42 @@ namespace WieselEngine
         public static void Rumble(int gamepadIndex, float low, float high, float seconds)
         {
             Internals.Input_Rumble(gamepadIndex, low, high, seconds);
+        }
+
+        // Whether RumbleTriggers does something, as with an Xbox gamepad.
+        public static bool HasTriggerRumble(int gamepadIndex)
+        {
+            return Internals.Input_HasTriggerRumble(gamepadIndex);
+        }
+
+        // Like Rumble, with the motors in the two triggers. Both can run at once.
+        public static void RumbleTriggers(int gamepadIndex, float left, float right, float seconds)
+        {
+            Internals.Input_RumbleTriggers(gamepadIndex, left, right, seconds);
+        }
+
+        /// <summary>
+        /// Whether the device itself can be felt, as an iPhone can. Ask early:
+        /// from then on it stays ready, so that the first pattern is not late.
+        /// </summary>
+        public static bool HasHaptics
+        {
+            get { return Internals.Input_HasHaptics(); }
+        }
+
+        /// <summary>
+        /// Plays a pattern on the device in the hands, instead of what it still
+        /// played. Stops when the app is not in front any more. Does nothing on a
+        /// device without HasHaptics.
+        /// </summary>
+        public static void PlayHaptics(HapticEvent[] pattern)
+        {
+            Internals.Input_PlayHaptics(pattern);
+        }
+
+        public static void StopHaptics()
+        {
+            Internals.Input_PlayHaptics(null);
         }
 
         // Whether the device itself can vibrate, as an iPhone can.

@@ -1159,6 +1159,18 @@ namespace WieselEngine
         public static extern void Input_Rumble(int gamepadIndex, float low, float high, float seconds);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Input_HasTriggerRumble(int gamepadIndex);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        public static extern void Input_RumbleTriggers(int gamepadIndex, float left, float right, float seconds);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        public static extern bool Input_HasHaptics();
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        public static extern void Input_PlayHaptics(HapticEvent[] pattern);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
         public static extern bool Input_CanVibrate();
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

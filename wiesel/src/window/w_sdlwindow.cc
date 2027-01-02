@@ -25,8 +25,9 @@ namespace wiesel {
 
 #ifdef SDL_PLATFORM_IOS
 void SetScreenRateIos(float frames_per_second);
-bool CanVibrateIos();
-void VibrateIos(float low, float high, float seconds);
+bool HasHapticsIos();
+void KeepHapticsReadyIos(bool ready);
+void PlayHapticsIos(const std::vector<HapticEvent>& pattern);
 #endif
 
 // SDL counts from one and has the middle button before the right one.
@@ -451,6 +452,7 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
 
     case SDL_EVENT_WINDOW_FOCUS_GAINED: {
       focused_ = true;
+      KeepHapticsReady();
       WindowFocusGainedEvent event;
       GetEventHandler()(event);
       break;
@@ -459,6 +461,7 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
     case SDL_EVENT_WINDOW_FOCUS_LOST: {
       focused_ = false;
       StopRumble();
+      KeepHapticsReady();
       WindowFocusLostEvent event;
       GetEventHandler()(event);
       break;
@@ -725,8 +728,18 @@ std::string SdlAppWindow::GetKeyName(KeyCode key) {
 
 void SdlAppWindow::RumbleGamepad(int jid, float low, float high,
                                  float seconds) {
-  auto it = gamepads_.find(static_cast<SDL_JoystickID>(jid));
-  if (it == gamepads_.end()) {
+  RunMotors(SDL_RumbleGamepad, jid, low, high, seconds);
+}
+
+void SdlAppWindow::RumbleTriggers(int jid, float left, float right,
+                                  float seconds) {
+  RunMotors(SDL_RumbleGamepadTriggers, jid, left, right, seconds);
+}
+
+void SdlAppWindow::RunMotors(RumbleFn rumble, int jid, float first,
+                             float second, float seconds) {
+  SDL_Gamepad* gamepad = FindGamepad(jid);
+  if (gamepad == nullptr) {
     return;
   }
   // SDL takes no time at all for no end.
@@ -738,28 +751,54 @@ void SdlAppWindow::RumbleGamepad(int jid, float low, float high,
   // As long as SDL lets them run at most.
   const float milliseconds = glm::clamp(seconds * 1000.0f, 1.0f, 65535.0f);
   // Fails for one without motors, which is fine.
-  SDL_RumbleGamepad(it->second.gamepad, strength(low), strength(high),
-                    static_cast<Uint32>(milliseconds));
+  rumble(gamepad, strength(first), strength(second),
+         static_cast<Uint32>(milliseconds));
+}
+
+SDL_Gamepad* SdlAppWindow::FindGamepad(int jid) const {
+  const auto it = gamepads_.find(static_cast<SDL_JoystickID>(jid));
+  return it != gamepads_.end() ? it->second.gamepad : nullptr;
+}
+
+bool SdlAppWindow::HasTriggerRumble(int jid) const {
+  // No properties and so no motors for one that is gone
+  return SDL_GetBooleanProperty(
+      SDL_GetGamepadProperties(FindGamepad(jid)),
+      SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN, false);
 }
 
 void SdlAppWindow::StopRumble() {
   for (auto& [id, state] : gamepads_) {
     SDL_RumbleGamepad(state.gamepad, 0, 0, 0);
+    SDL_RumbleGamepadTriggers(state.gamepad, 0, 0, 0);
   }
-  Vibrate(0.0f, 0.0f, 0.0f);
+  PlayHaptics({});
 }
 
-bool SdlAppWindow::CanVibrate() const {
+bool SdlAppWindow::HasHaptics() {
 #ifdef SDL_PLATFORM_IOS
-  return CanVibrateIos();
-#else
-  return false;
+  if (!uses_haptics_ && HasHapticsIos()) {
+    uses_haptics_ = true;
+    KeepHapticsReady();
+  }
+#endif
+  return uses_haptics_;
+}
+
+void SdlAppWindow::KeepHapticsReady() {
+#ifdef SDL_PLATFORM_IOS
+  if (uses_haptics_) {
+    KeepHapticsReadyIos(focused_);
+  }
 #endif
 }
 
-void SdlAppWindow::Vibrate(float low, float high, float seconds) {
+void SdlAppWindow::PlayHaptics(std::span<const HapticEvent> pattern) {
 #ifdef SDL_PLATFORM_IOS
-  VibrateIos(low, high, focused_ ? seconds : 0.0f);
+  if (pattern.empty() ? uses_haptics_ : HasHaptics()) {
+    PlayHapticsIos(focused_ ? CleanHaptics(pattern)
+                            : std::vector<HapticEvent>());
+  }
 #endif
 }
 

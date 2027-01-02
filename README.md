@@ -29,7 +29,7 @@ Wiesel is in active development. APIs and file formats change, and `TOCHECK` com
 - **UI** - [RmlUi](https://github.com/mikke89/RmlUi) documents on canvases on the screen or in the world, with data binding, hot-reload, and gamepad navigation
 - **Audio** - 3D sound, pitch and pan per voice, music, volume buses, a limiter, and reverb zones
 - **2D** - sprites with atlas support, orthographic camera, 9-slice images, and custom cursors
-- **Input** - data-driven contexts for keyboard, mouse, and gamepads, touch, rumble, and up to four local players with split screen
+- **Input** - data-driven contexts for keyboard, mouse, and gamepads, touch, rumble, haptic patterns, and up to four local players with split screen
 - **Assets** - virtual file system over folders and `.wpak` archives, async loading, stable `.meta` handles, and a cache of baked textures (BC7) and models
 - **Export** - standalone games with compressed archives and scripts as machine code
 - **Debugging** - console and profiler over the running game (F7 and F6), Tracy, crash reports, and runs without a window
