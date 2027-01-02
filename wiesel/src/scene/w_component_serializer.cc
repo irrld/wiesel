@@ -637,6 +637,7 @@ void InitializeComponentSerializers() {
         csj["reference_resolution"] = {cs.reference_resolution.x,
                                        cs.reference_resolution.y};
         csj["match_width_or_height"] = cs.match_width_or_height;
+        csj["widest_aspect"] = cs.widest_aspect;
         csj["reference_pixels_per_unit"] = cs.reference_pixels_per_unit;
         return csj;
       },
@@ -650,6 +651,7 @@ void InitializeComponentSerializers() {
                                      csj["reference_resolution"][1]};
         }
         cs.match_width_or_height = csj.value("match_width_or_height", 0.5f);
+        cs.widest_aspect = csj.value("widest_aspect", 0.0f);
         cs.reference_pixels_per_unit =
             csj.value("reference_pixels_per_unit", 100.0f);
       });

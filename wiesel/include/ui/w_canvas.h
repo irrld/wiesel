@@ -72,6 +72,10 @@ struct CanvasScalerComponent {
   // 0 = match width, 1 = match height, 0.5 = blend both (ScreenSpace modes)
   float match_width_or_height = 0.5f;
 
+  // Width divided by height of the widest screen whose width still counts. On
+  // a wider one the interface keeps the size it has there. 0 = no limit
+  float widest_aspect = 0.0f;
+
   // WorldSpace: how many canvas pixels correspond to 1 world unit
   float reference_pixels_per_unit = 100.0f;
 };

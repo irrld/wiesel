@@ -30,7 +30,11 @@ CanvasPlace CanvasSystem::PlaceIn(const entt::registry& registry,
   CanvasPlace place{area};
   const auto* scaler = registry.try_get<CanvasScalerComponent>(canvas);
   if (scaler && scaler->scale_mode == ScaleMode::ScaleWithScreenSize) {
-    const glm::vec2 scale = area.size / scaler->reference_resolution;
+    glm::vec2 size = area.size;
+    if (scaler->widest_aspect > 0.0f) {
+      size.x = std::min(size.x, size.y * scaler->widest_aspect);
+    }
+    const glm::vec2 scale = size / scaler->reference_resolution;
     place.scale = glm::mix(scale.x, scale.y, scaler->match_width_or_height);
   }
   return place;

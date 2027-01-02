@@ -185,6 +185,35 @@ WIESEL_TEST(ViewSurvivesSavingWithoutShrinking) {
   EXPECT_TRUE(*ComponentRegistry::Serialize(copy, type) == saved);
 }
 
+WIESEL_TEST(CanvasStopsGrowingOnVeryWideScreens) {
+  Scene scene;
+  Entity canvas = scene.CreateEntity("canvas");
+  canvas.AddComponent<CanvasComponent>();
+  auto& scaler = canvas.AddComponent<CanvasScalerComponent>();
+  scaler.scale_mode = ScaleMode::ScaleWithScreenSize;
+  scaler.reference_resolution = {1280.0f, 720.0f};
+  const auto scale = [&scene, &canvas](float width, float height) {
+    return CanvasSystem::FindPlace(scene.GetRegistry(), canvas.handle(),
+                                   {width, height})
+        ->scale;
+  };
+  EXPECT_NEAR(scale(5120.0f, 1440.0f), 3.0f, 1e-5f);
+  scaler.widest_aspect = 2.4f;
+  // From there on only the height counts.
+  EXPECT_NEAR(scale(3456.0f, 1440.0f), 2.35f, 1e-5f);
+  EXPECT_NEAR(scale(5120.0f, 1440.0f), 2.35f, 1e-5f);
+  EXPECT_NEAR(scale(5120.0f, 720.0f), 1.175f, 1e-5f);
+  // Nothing changes below it.
+  EXPECT_NEAR(scale(2560.0f, 1440.0f), 2.0f, 1e-5f);
+  EXPECT_NEAR(scale(720.0f, 1280.0f), 1.1701389f, 1e-5f);
+
+  const ComponentType& type = *ComponentRegistry::Find<CanvasScalerComponent>();
+  const auto saved = ComponentRegistry::Serialize(canvas, type);
+  Entity copy = scene.CreateEntity("copy");
+  ComponentRegistry::Restore(copy, type, *saved, &scene);
+  EXPECT_TRUE(copy.GetComponent<CanvasScalerComponent>().widest_aspect == 2.4f);
+}
+
 // Two players with a HUD each, and a menu over both.
 WIESEL_TEST(CanvasOfACameraLiesOverItsView) {
   Scene scene;

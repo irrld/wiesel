@@ -1079,6 +1079,12 @@ void RenderComponentImGui(CanvasScalerComponent& component, Entity entity) {
         ImGui::SliderFloat(PrefixLabel("Match").c_str(),
                            &component.match_width_or_height, 0.0f, 1.0f,
                            "Width %.2f Height");
+        ImGui::DragFloat(PrefixLabel("Widest Aspect").c_str(),
+                         &component.widest_aspect, 0.01f, 0.0f, 10.0f,
+                         component.widest_aspect > 0.0f ? "%.2f" : "No limit");
+        ImGui::SetItemTooltip(
+            "Width divided by height. On a wider screen the interface does "
+            "not grow any further, 2.4 is a common ultrawide monitor.");
       }
     }
     ImGui::TreePop();
