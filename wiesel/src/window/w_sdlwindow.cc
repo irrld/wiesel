@@ -215,13 +215,7 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
   handle_ = SDL_CreateWindow(properties_.title.c_str(), properties_.size.width,
                              properties_.size.height, flags);
 
-  int w, h;
-  SDL_GetWindowSizeInPixels(handle_, &w, &h);
-  framebuffer_size_ = {w, h};
-  SDL_GetWindowSize(handle_, &w, &h);
-  window_size_ = {w, h};
-  scale_.x = framebuffer_size_.width / static_cast<float>(window_size_.width);
-  scale_.y = framebuffer_size_.height / static_cast<float>(window_size_.height);
+  MeasureWindow();
 
   // Typed text comes only after this, which opens the keyboard of a phone.
   if (!kIsPhone) {
@@ -267,6 +261,13 @@ void SdlAppWindow::OnUpdate() {
   }
 }
 
+void SdlAppWindow::MeasureWindow() {
+  GetWindowFramebufferSize(framebuffer_size_);
+  SDL_GetWindowSize(handle_, &window_size_.width, &window_size_.height);
+  scale_.x = framebuffer_size_.width / static_cast<float>(window_size_.width);
+  scale_.y = framebuffer_size_.height / static_cast<float>(window_size_.height);
+}
+
 void SdlAppWindow::HandleEvent(const SDL_Event& e) {
   if (ImGui::GetCurrentContext() &&
       cursor_capture_source_ != CursorCaptureSource::Game) {
@@ -293,18 +294,18 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
       break;
     }
 
-    case SDL_EVENT_WINDOW_RESIZED: {
-      int w, h;
-      SDL_GetWindowSizeInPixels(handle_, &w, &h);
-      framebuffer_size_ = {w, h};
-      SDL_GetWindowSize(handle_, &w, &h);
-      window_size_ = {w, h};
-      scale_.x =
-          framebuffer_size_.width / static_cast<float>(window_size_.width);
-      scale_.y = framebuffer_size_.height /
-                 static_cast<float>(window_size_.height);
+    // Comes alone when a phone is turned from one side to the other.
+    case SDL_EVENT_DISPLAY_ORIENTATION: {
+      CancelFingers();
+      break;
+    }
 
-      WindowResizedEvent event({w, h}, w / static_cast<float>(h));
+    case SDL_EVENT_WINDOW_RESIZED: {
+      CancelFingers();
+      MeasureWindow();
+      WindowResizedEvent event(
+          window_size_,
+          window_size_.width / static_cast<float>(window_size_.height));
       GetEventHandler()(event);
       break;
     }
@@ -476,32 +477,42 @@ void SdlAppWindow::HandleFinger(const SDL_TouchFingerEvent& finger,
   }
   const std::pair key(finger.touchID, finger.fingerID);
   if (phase == TouchPhase::kDown) {
-    fingers_[key] = ++last_finger_;
+    fingers_[key] = {.id = ++last_finger_,
+                     .is_mouse = finger.touchID == SDL_MOUSE_TOUCHID ||
+                                 finger.touchID == SDL_PEN_TOUCHID};
   }
   auto found = fingers_.find(key);
   if (found == fingers_.end()) {
     return;
   }
-  const int id = found->second;
+  found->second.share = {finger.x, finger.y};
+  const Finger touch = found->second;
   if (phase == TouchPhase::kUp || phase == TouchPhase::kCancelled) {
     fingers_.erase(found);
   }
+  SendTouch(touch, phase);
+}
 
-  const glm::vec2 share(finger.x, finger.y);
-  TouchEvent event(
-      id, phase,
-      share * glm::vec2(framebuffer_size_.width, framebuffer_size_.height));
+void SdlAppWindow::CancelFingers() {
+  // What they do from here on is ignored, as they are not in the map.
+  for (const auto& [key, finger] : std::exchange(fingers_, {})) {
+    SendTouch(finger, TouchPhase::kCancelled);
+  }
+}
+
+void SdlAppWindow::SendTouch(const Finger& finger, TouchPhase phase) {
+  TouchEvent event(finger.id, phase,
+                   finger.share * glm::vec2(framebuffer_size_.width,
+                                            framebuffer_size_.height));
   GetEventHandler()(event);
 
-  // A mouse or pen that also counts as a finger is a mouse already.
-  if (finger.touchID == SDL_MOUSE_TOUCHID ||
-      finger.touchID == SDL_PEN_TOUCHID) {
+  if (finger.is_mouse) {
     return;
   }
   const glm::vec2 position =
-      share * glm::vec2(window_size_.width, window_size_.height);
+      finger.share * glm::vec2(window_size_.width, window_size_.height);
   for (const TouchMouse::Step& step :
-       touch_mouse_.OnTouch(id, phase, position)) {
+       touch_mouse_.OnTouch(finger.id, phase, position)) {
     SDL_Event mouse{};
     if (step.kind == TouchMouse::Step::Kind::kMove) {
       mouse.type = SDL_EVENT_MOUSE_MOTION;
@@ -557,9 +568,7 @@ void SdlAppWindow::CreateWindowSurface(VkInstance instance,
 }
 
 void SdlAppWindow::GetWindowFramebufferSize(WindowSize& size) {
-  int w, h;
-  SDL_GetWindowSizeInPixels(handle_, &w, &h);
-  size = {w, h};
+  SDL_GetWindowSizeInPixels(handle_, &size.width, &size.height);
 }
 
 bool SdlAppWindow::SetScreenRate(float frames_per_second) {
@@ -622,6 +631,11 @@ void SdlAppWindow::SetIcon(const uint8_t* pixels, int width, int height) {
     SDL_SetWindowIcon(handle_, surface);
     SDL_DestroySurface(surface);
   }
+}
+
+void SdlAppWindow::SetSize(const WindowSize& size) {
+  SDL_SetWindowSize(handle_, static_cast<int>(std::round(size.width / scale_.x)),
+                    static_cast<int>(std::round(size.height / scale_.y)));
 }
 
 // TOCHECK: switching has not been seen on a real desktop.

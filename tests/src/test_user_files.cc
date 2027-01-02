@@ -173,6 +173,30 @@ WIESEL_TEST(ARenamedGameKeepsTheFilesOfItsPlayer) {
   fs::remove_all(base);
 }
 
+WIESEL_TEST(NamesAndDirectionsOfAGameAreSaved) {
+  const std::filesystem::path path =
+      std::filesystem::temp_directory_path() / "wiesel_names.wgame";
+  const auto reload = [&path](const GameInfo& info) {
+    info.Save(path);
+    return GameInfo::Load(path);
+  };
+  GameInfo info;
+  std::unique_ptr<GameInfo> loaded = reload(info);
+  EXPECT_TRUE(loaded && loaded->former_names.empty());
+  EXPECT_TRUE(loaded->orientations.landscape && !loaded->orientations.portrait);
+
+  info.former_names = {"Older Name", "Oldest Name"};
+  info.orientations.portrait = true;
+  loaded = reload(info);
+  EXPECT_TRUE(loaded->former_names == info.former_names);
+  EXPECT_TRUE(loaded->orientations.landscape && loaded->orientations.portrait);
+
+  info.orientations.landscape = false;
+  loaded = reload(info);
+  EXPECT_TRUE(!loaded->orientations.landscape && loaded->orientations.portrait);
+  std::filesystem::remove(path);
+}
+
 WIESEL_TEST(UserFilesHoldAnyBytesAndAreListed) {
   UserFiles files("list");
   std::string bytes;

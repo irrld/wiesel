@@ -38,6 +38,7 @@ class SdlAppWindow : public AppWindow {
 
   void SetTitle(const std::string& title) override;
   void SetIcon(const uint8_t* pixels, int width, int height) override;
+  void SetSize(const WindowSize& size) override;
   void SetFullscreen(bool fullscreen) override;
   bool IsFullscreen() const override;
   bool HasTouchscreen() const override;
@@ -67,8 +68,18 @@ class SdlAppWindow : public AppWindow {
   Insets FindSafeInsets() const override;
 
  private:
+  struct Finger {
+    int id = 0;
+    bool is_mouse = false;  // a mouse or pen that also counts as a finger
+    glm::vec2 share = {0.0f, 0.0f};  // of the window, from the top left
+  };
+
+  void MeasureWindow();
   void HandleEvent(const SDL_Event& event);
   void HandleFinger(const SDL_TouchFingerEvent& finger, TouchPhase phase);
+  void SendTouch(const Finger& finger, TouchPhase phase);
+  // For when their positions mean something else from now on.
+  void CancelFingers();
   // Hears of the background at once, a phone does not wait for the next poll.
   static bool WatchEvents(void* self, SDL_Event* event);
   void TrackBackground(uint32_t event_type);
@@ -77,8 +88,8 @@ class SdlAppWindow : public AppWindow {
   // Negative for a button that has no code.
   static GamepadButton TranslateGamepadButton(uint8_t sdl_button);
 
-  WindowSize window_size_;
-  WindowSize framebuffer_size_;
+  WindowSize window_size_{};
+  WindowSize framebuffer_size_{};
   // Framebuffer pixels per window unit, fractional on scaled displays.
   glm::vec2 scale_ = {1.0f, 1.0f};
 
@@ -94,7 +105,7 @@ class SdlAppWindow : public AppWindow {
   glm::dvec2 mouse_way_ = {0.0, 0.0};
   SDL_MouseMotionEvent last_motion_{};
 
-  std::map<std::pair<SDL_TouchID, SDL_FingerID>, int> fingers_;
+  std::map<std::pair<SDL_TouchID, SDL_FingerID>, Finger> fingers_;
   int last_finger_ = 0;
   TouchMouse touch_mouse_;
 

@@ -102,6 +102,12 @@ struct DeveloperToolsSettings {
   bool profiler = false;
 };
 
+// How a phone may be held. It turns freely between what is allowed.
+struct ScreenOrientations {
+  bool landscape = true;
+  bool portrait = false;
+};
+
 // Which state of a game's files something was made of.
 struct GameSource {
   std::string commit;         // see FindGitCommit
@@ -124,6 +130,7 @@ struct GameInfo {
   std::optional<MatchmakingSettings> matchmaking;  // online games only
   std::string discord_application_id;      // empty = no status in Discord
   DeveloperToolsSettings developer_tools;  // for whoever plays it exported
+  ScreenOrientations orientations;         // goes into the app, see ios.cmake
   std::vector<std::string> search_paths;   // ordered pak search directories
   // Files and folders of the assets that have to be the same for two versions
   // to play together, such as the scripts with the rules.

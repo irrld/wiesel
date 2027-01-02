@@ -153,11 +153,11 @@ That also makes textures, models, and sounds smaller. `platforms` in `gameinfo.w
 tools/ios/build_deps.sh build/ios-deps
 cmake -S . -B build/ios -G Ninja --toolchain cmake/ios.cmake -DENABLE_OPT=OFF \
   -DWIESEL_IOS_DEPS=$PWD/build/ios-deps -DWIESEL_GAME=$PWD/game \
-  -DWIESEL_APP_NAME=MyGame -DWIESEL_APP_ID=com.example.mygame -DWIESEL_APP_ICON=$PWD/icon.png
+  -DWIESEL_APP_ID=com.example.mygame -DWIESEL_APP_ICON=$PWD/icon.png
 cmake --build build/ios --target wiesel-archive
 ```
 
-`-DWIESEL_APP_TEST=ON` is for testers: the Files app shows what the game writes, with its log. `build/ios/App.xcarchive` is unsigned. The simulator cannot draw the renderer.
+The app has the name and version of the game and stays in landscape unless `orientations` in `gameinfo.wgame` says otherwise. `-DWIESEL_APP_TEST=ON` is for testers: the Files app shows what the game writes, with its log. `build/ios/App.xcarchive` is unsigned. The simulator cannot draw the renderer.
 
 ## Project Structure
 

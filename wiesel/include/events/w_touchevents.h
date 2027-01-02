@@ -16,7 +16,8 @@
 
 namespace wiesel {
 
-// Cancelled is a finger the system took for itself, such as for a gesture.
+// Cancelled is a finger the system took for itself, such as for a gesture, or
+// one that was down while the window got another size.
 enum class TouchPhase : uint8_t { kDown, kMoved, kUp, kCancelled };
 
 class TouchEvent : public Event {

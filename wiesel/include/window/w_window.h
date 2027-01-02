@@ -76,6 +76,9 @@ class AppWindow {
   virtual void SetTitle(const std::string& title);
   virtual void SetIcon(const uint8_t* pixels, int width, int height);
 
+  // In pixels. Does nothing where the system decides, as on a phone.
+  virtual void SetSize(const WindowSize& size) {}
+
   // Covers the whole screen without changing its resolution.
   virtual void SetFullscreen(bool fullscreen) {}
 

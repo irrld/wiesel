@@ -428,6 +428,13 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
     info->developer_tools = {.console = it->value("console", false),
                              .profiler = it->value("profiler", false)};
   }
+  const auto orientations =
+      j.value("orientations", std::vector<std::string>());
+  if (!orientations.empty()) {
+    info->orientations = {
+        .landscape = std::ranges::contains(orientations, "landscape"),
+        .portrait = std::ranges::contains(orientations, "portrait")};
+  }
   if (j.contains("search_paths") && j["search_paths"].is_array()) {
     for (const auto& sp : j["search_paths"]) {
       info->search_paths.push_back(sp.get<std::string>());
@@ -473,6 +480,13 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
   if (developer_tools.console || developer_tools.profiler) {
     j["developer_tools"] = {{"console", developer_tools.console},
                             {"profiler", developer_tools.profiler}};
+  }
+  if (orientations.portrait) {
+    nlohmann::json& allowed = j["orientations"];
+    allowed.push_back("portrait");
+    if (orientations.landscape) {
+      allowed.push_back("landscape");
+    }
   }
   if (!search_paths.empty()) {
     j["search_paths"] = nlohmann::json::array();

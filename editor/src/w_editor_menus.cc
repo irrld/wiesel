@@ -316,6 +316,15 @@ void EditorLayer::RenderProjectSettingsPopup() {
             "Discord.Show. Empty is no status.");
       }
 
+      ImGui::SeparatorText("Phones and Tablets");
+      changed |= ImGui::Checkbox(PrefixLabel("Landscape").c_str(),
+                                 &game_info.orientations.landscape);
+      changed |= ImGui::Checkbox(PrefixLabel("Portrait").c_str(),
+                                 &game_info.orientations.portrait);
+      ImGui::SetItemTooltip(
+          "With both the picture turns with the device. Without any it is "
+          "landscape.");
+
       ImGui::SeparatorText("Allowed in the Exported Game");
       changed |= ImGui::Checkbox(PrefixLabel("Developer Console").c_str(),
                                  &game_info.developer_tools.console);

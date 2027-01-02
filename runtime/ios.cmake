@@ -3,9 +3,11 @@
 # the scripts and the class library are turned into machine code here and
 # become part of the program.
 set(WIESEL_GAME "" CACHE PATH "The exported game to make an app of")
-set(WIESEL_APP_NAME "Game" CACHE STRING "Name under the icon")
+set(WIESEL_APP_NAME "" CACHE STRING
+        "Name under the icon, the one of the game when empty")
 set(WIESEL_APP_ID "com.example.game" CACHE STRING "Bundle identifier")
-set(WIESEL_APP_VERSION "1.0" CACHE STRING "Version players see")
+set(WIESEL_APP_VERSION "" CACHE STRING
+        "Version players see, the one of the game when empty")
 set(WIESEL_APP_BUILD "1" CACHE STRING "Has to rise with every upload")
 option(WIESEL_APP_TEST
         "For testers: its files show up in the Files app, with the log" OFF)
@@ -15,6 +17,33 @@ if(NOT WIESEL_GAME)
     message(STATUS "No WIESEL_GAME, only the engine is built")
     return()
 endif()
+
+# What the game says about itself
+set(GAME_INFO ${WIESEL_GAME}/gameinfo.wgame)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GAME_INFO})
+file(READ ${GAME_INFO} game_info)
+if(NOT WIESEL_APP_NAME)
+    string(JSON name GET "${game_info}" name)
+    string(REGEX REPLACE "[/:&<>]" "" WIESEL_APP_NAME "${name}")
+endif()
+if(NOT WIESEL_APP_VERSION)
+    string(JSON WIESEL_APP_VERSION GET "${game_info}" version)
+endif()
+string(JSON orientations ERROR_VARIABLE none GET "${game_info}" orientations)
+set(IPHONE_ORIENTATIONS "")
+if(orientations MATCHES "portrait")
+    string(APPEND IPHONE_ORIENTATIONS
+            "<string>UIInterfaceOrientationPortrait</string>")
+endif()
+if(orientations MATCHES "landscape" OR NOT IPHONE_ORIENTATIONS)
+    string(APPEND IPHONE_ORIENTATIONS
+            "<string>UIInterfaceOrientationLandscapeLeft</string>"
+            "<string>UIInterfaceOrientationLandscapeRight</string>")
+endif()
+# Nobody holds a phone upside down, but a tablet has no right way up.
+string(REPLACE "<string>UIInterfaceOrientationPortrait</string>"
+        "<string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string>"
+        IPAD_ORIENTATIONS "${IPHONE_ORIENTATIONS}")
 
 set(MONO_COMPILER
         ${WIESEL_IOS_DEPS}/mono/compiler/bin/aarch64-apple-darwin-mono-sgen)
@@ -80,7 +109,7 @@ endif ()
 string(REGEX MATCH "Build version ([^\n]+)" match "${xcode}")
 set(XCODE_BUILD ${CMAKE_MATCH_1})
 
-file(GLOB GAME_FILES ${WIESEL_GAME}/*.wpak ${WIESEL_GAME}/gameinfo.wgame)
+file(GLOB GAME_FILES ${WIESEL_GAME}/*.wpak ${GAME_INFO})
 # The export before may have had more archives
 file(GLOB old_archives ${CMAKE_CURRENT_BINARY_DIR}/${WIESEL_APP_NAME}.app/*.wpak)
 foreach(file ${old_archives})

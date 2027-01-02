@@ -49,6 +49,18 @@ void RegisterEngineCommands(DeveloperConsole& console) {
       });
 
   console.Register(
+      "window_size", "Resize the window, to try a layout for another screen",
+      Params::Make(Params::Int("width"), Params::Int("height")),
+      [&console](const CommandContext& ctx) {
+        const WindowSize size = {ctx.Int("width"), ctx.Int("height")};
+        if (!Engine::window() || size.width <= 0 || size.height <= 0) {
+          console.LogError("There is no window or no such size");
+          return;
+        }
+        Engine::window()->SetSize(size);
+      });
+
+  console.Register(
       "safe_insets",
       "Pretend that so many pixels at the sides are covered, as by a notch",
       Params::Make(Params::Vec4("left top right bottom")),

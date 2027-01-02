@@ -102,8 +102,11 @@
 	${TEST_KEYS}
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
+		${IPHONE_ORIENTATIONS}
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		${IPAD_ORIENTATIONS}
 	</array>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>

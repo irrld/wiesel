@@ -321,6 +321,61 @@ WIESEL_TEST(GamepadRumblesUntilItIsToldNotTo) {
   SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
 }
 
+// A phone that is turned keeps its fingers, but where they are says nothing
+// any more.
+WIESEL_TEST(FingersEndWhenTheWindowTurns) {
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  // Makes a touchscreen of the mouse
+  SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
+  {
+    SdlAppWindow window({"", {200, 100}, true});
+    std::vector<std::pair<int, TouchPhase>> heard;
+    glm::vec2 last = {0.0f, 0.0f};
+    window.SetEventHandler([&heard, &last](Event& event) {
+      if (event.GetEventType() == TouchEvent::GetStaticType()) {
+        const auto& touch = static_cast<TouchEvent&>(event);
+        heard.emplace_back(touch.finger(), touch.phase());
+        last = touch.position();
+      }
+    });
+    const auto send = [&window](SDL_EventType type, SDL_FingerID finger) {
+      SDL_Event event{};
+      event.type = type;
+      event.tfinger.touchID = SDL_MOUSE_TOUCHID;
+      event.tfinger.fingerID = finger;
+      event.tfinger.x = 0.5f;
+      event.tfinger.y = 0.25f;
+      SDL_PushEvent(&event);
+      window.OnUpdate();
+    };
+    window.OnUpdate();
+    for (const SDL_EventType turn :
+         {SDL_EVENT_WINDOW_RESIZED, SDL_EVENT_DISPLAY_ORIENTATION}) {
+      heard.clear();
+      send(SDL_EVENT_FINGER_DOWN, 1);
+      send(SDL_EVENT_FINGER_DOWN, 2);
+      EXPECT_TRUE(heard.size() == 2);
+      const int id = heard.at(0).first;
+      const glm::vec2 down = last;
+      send(turn, 0);
+      EXPECT_TRUE(heard.size() == 4);
+      EXPECT_TRUE(heard.at(2) == std::pair(id, TouchPhase::kCancelled));
+      EXPECT_TRUE(heard.at(3) == std::pair(id + 1, TouchPhase::kCancelled));
+      EXPECT_TRUE(last == down);
+      // They are still down, and nobody hears of them until they come again.
+      send(SDL_EVENT_FINGER_MOTION, 1);
+      send(SDL_EVENT_FINGER_UP, 1);
+      send(SDL_EVENT_FINGER_UP, 2);
+      EXPECT_TRUE(heard.size() == 4);
+      send(SDL_EVENT_FINGER_DOWN, 1);
+      EXPECT_TRUE(heard.size() == 5);
+      send(SDL_EVENT_FINGER_UP, 1);
+    }
+  }
+  SDL_ResetHint(SDL_HINT_MOUSE_TOUCH_EVENTS);
+  SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+}
+
 // All the way through the window, with a gamepad that SDL makes up.
 WIESEL_TEST(EveryGamepadButtonArrivesUnderItsCode) {
   SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
