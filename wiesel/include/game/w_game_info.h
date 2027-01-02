@@ -114,6 +114,8 @@ struct GameSource {
 // Contains everything a shipped game needs to start.
 struct GameInfo {
   std::string name = "Untitled Game";
+  // Under which its players may still have saves, see ClaimDataDirectory.
+  std::vector<std::string> former_names;
   std::string version = "1.0.0";
   AssetHandle icon;
   AssetHandle start_scene;
@@ -137,6 +139,12 @@ struct GameInfo {
 
   // The game's name as one safe directory name, for its per-user data.
   std::string DataDirectoryName() const;
+
+  // Where the game keeps the files of its player. `base` is the folder with
+  // the data of all programs. Files under a former name are moved there first,
+  // unless there are some already.
+  std::filesystem::path ClaimDataDirectory(
+      const std::filesystem::path& base) const;
 
   static std::unique_ptr<GameInfo> Load(const std::filesystem::path& path);
   bool Save(const std::filesystem::path& path) const;

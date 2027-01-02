@@ -338,7 +338,7 @@ static void DeserializeInputSettings(const nlohmann::json& j,
 
 // --- GameInfo ---
 
-std::string GameInfo::DataDirectoryName() const {
+static std::string ToDirectoryName(const std::string& name) {
   std::string result;
   for (char c : name) {
     bool keep = std::isalnum(static_cast<unsigned char>(c)) || c == ' ' ||
@@ -353,6 +353,48 @@ std::string GameInfo::DataDirectoryName() const {
   }
   size_t last = result.find_last_not_of(" .");
   return result.substr(first, last - first + 1);
+}
+
+std::string GameInfo::DataDirectoryName() const {
+  return ToDirectoryName(name);
+}
+
+std::filesystem::path GameInfo::ClaimDataDirectory(
+    const std::filesystem::path& base) const {
+  namespace fs = std::filesystem;
+  const auto find = [&base](const std::string& name) {
+    return base / ToDirectoryName(name) / "user";
+  };
+  const auto has_files = [](const fs::path& directory) {
+    std::error_code error;
+    return fs::is_directory(directory, error) &&
+           !fs::is_empty(directory, error);
+  };
+  const fs::path directory = find(name);
+  if (has_files(directory)) {
+    return directory;
+  }
+  for (const std::string& former_name : former_names) {
+    const fs::path former = find(former_name);
+    if (!has_files(former)) {
+      continue;
+    }
+    std::error_code error;
+    fs::create_directories(directory.parent_path(), error);
+    fs::remove(directory, error);
+    fs::rename(former, directory, error);
+    if (!error) {
+      LOG_INFO("Moved the files of {} to {}", former_name, directory.string());
+      // Stays when something else is in it
+      fs::remove(former.parent_path(), error);
+    } else if (!has_files(directory)) {
+      LOG_WARN("The files of {} stay where they are: {}", former_name,
+               error.message());
+      return former;
+    }
+    break;
+  }
+  return directory;
 }
 
 std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
@@ -372,6 +414,7 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
 
   auto info = std::make_unique<GameInfo>();
   info->name = j.value("name", "Untitled Game");
+  info->former_names = j.value("former_names", std::vector<std::string>());
   info->version = j.value("version", "1.0.0");
   info->icon = AssetHandle::FromString(j.value("icon", ""));
   info->start_scene = AssetHandle::FromString(j.value("start_scene", ""));
@@ -413,6 +456,9 @@ PlatformProfile GameInfo::FindPlatform(const std::string& name) const {
 bool GameInfo::Save(const std::filesystem::path& path) const {
   nlohmann::json j;
   j["name"] = name;
+  if (!former_names.empty()) {
+    j["former_names"] = former_names;
+  }
   j["version"] = version;
   j["icon"] = icon.IsValid() ? icon.ToString() : "";
   j["start_scene"] = start_scene.IsValid() ? start_scene.ToString() : "";

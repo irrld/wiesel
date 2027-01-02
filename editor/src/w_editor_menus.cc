@@ -52,6 +52,28 @@
 
 namespace wiesel::editor {
 
+// A list with one entry per line. Empty lines are left out.
+static bool InputLines(const char* label, int height,
+                       std::vector<std::string>& entries) {
+  std::string text;
+  for (const std::string& entry : entries) {
+    text += entry + "\n";
+  }
+  if (!ImGui::InputTextMultiline(
+          ui::field::PrefixLabel(label).c_str(), &text,
+          ImVec2(0.0f, ImGui::GetTextLineHeight() * (height + 0.5f)))) {
+    return false;
+  }
+  entries.clear();
+  std::istringstream lines(text);
+  for (std::string line; std::getline(lines, line);) {
+    if (!line.empty()) {
+      entries.push_back(line);
+    }
+  }
+  return true;
+}
+
 namespace style = ui::style;
 using ui::field::PrefixLabel;
 
@@ -252,6 +274,10 @@ void EditorLayer::RenderProjectSettingsPopup() {
           changed = true;
         }
       }
+      changed |= InputLines("Former Names", 2, game_info.former_names);
+      ImGui::SetItemTooltip(
+          "One per line. Players who saved something under one of them keep "
+          "it.");
       {
         char version_buf[64];
         strncpy(version_buf, game_info.version.c_str(),
@@ -593,24 +619,7 @@ void EditorLayer::RenderProjectSettingsPopup() {
         changed = true;
       }
       ImGui::SeparatorText("Compatibility");
-      std::string paths;
-      for (const std::string& path : game_info.compatibility) {
-        paths += path + "\n";
-      }
-      char paths_buf[2048];
-      strncpy(paths_buf, paths.c_str(), sizeof(paths_buf) - 1);
-      paths_buf[sizeof(paths_buf) - 1] = '\0';
-      if (ImGui::InputTextMultiline(
-              PrefixLabel("Files and Folders").c_str(), paths_buf,
-              sizeof(paths_buf),
-              ImVec2(0.0f, ImGui::GetTextLineHeight() * 5.0f))) {
-        game_info.compatibility.clear();
-        std::istringstream lines(paths_buf);
-        for (std::string line; std::getline(lines, line);) {
-          if (!line.empty()) {
-            game_info.compatibility.push_back(line);
-          }
-        }
+      if (InputLines("Files and Folders", 5, game_info.compatibility)) {
         Engine::game_info()->compatibility = game_info.compatibility;
         changed = true;
       }

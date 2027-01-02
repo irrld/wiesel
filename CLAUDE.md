@@ -88,7 +88,7 @@ A transform holds its rotation as Euler angles in degrees: yaw around Y, then pi
 ### Asset System
 
 - VFS (`w_vfs.h`) with mount points: `app://`, `engine://`, `editor://`. Supports physical dirs and `.pak` archives.
-- `user://` is the running game's writable directory, mounted by `Engine::SetGameInfo` under the per-user data folder by the game's name, so the editor and a built game share it. It is the only place a script can read and write by path.
+- `user://` is the running game's writable directory, mounted by `Engine::SetGameInfo` under the per-user data folder by the game's name, so the editor and a built game share it. It is the only place a script can read and write by path. A game that gets another name lists the old one in `former_names`, or its players lose their saves (`GameInfo::ClaimDataDirectory`).
 - `AssetManager` handles async loading via ThreadPool, dependency tracking, and version-based reloads.
 - JSON asset types register `Serialize`/`Deserialize` with `AssetRegistry` (in `w_asset_registry.cc`), not manual parsing.
 - Everything refers to an asset by its handle, a UUID kept in the `.meta` next to the file. Paths are only for importing and browsing files (`AssetManager::FindBySourcePath`): never save one, look an asset up by one or build one in a script. A handle survives renaming and moving, so whatever moves a file takes the `.meta` along (`VirtualFileSystem::RenameFile`).

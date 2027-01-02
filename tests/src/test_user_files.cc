@@ -122,6 +122,57 @@ WIESEL_TEST(GameNameBecomesOneDirectoryName) {
   EXPECT_TRUE(info.DataDirectoryName() == "trailing");
 }
 
+WIESEL_TEST(ARenamedGameKeepsTheFilesOfItsPlayer) {
+  namespace fs = std::filesystem;
+  const fs::path base = fs::temp_directory_path() / "wiesel_renamed_game";
+  fs::remove_all(base);
+  const auto write = [&base](const std::string& game, const std::string& text) {
+    fs::create_directories(base / game / "user");
+    std::ofstream(base / game / "user" / "save.txt") << text;
+  };
+  const auto read = [](const fs::path& directory) {
+    std::string text;
+    std::ifstream(directory / "save.txt") >> text;
+    return text;
+  };
+  GameInfo info;
+  info.name = "New: Name";
+  info.former_names = {"Middle", "Old"};
+  const fs::path expected = base / "New_ Name" / "user";
+
+  // Nobody has played it yet.
+  EXPECT_TRUE(info.ClaimDataDirectory(base) == expected);
+  EXPECT_TRUE(!fs::exists(base / "New_ Name"));
+
+  // A folder somebody made without putting anything into it does not count.
+  write("Old", "old");
+  fs::create_directories(expected);
+  EXPECT_TRUE(info.ClaimDataDirectory(base) == expected);
+  EXPECT_TRUE(read(expected) == "old");
+  EXPECT_TRUE(!fs::exists(base / "Old"));
+
+  // What is there is never replaced, such as by playing the old version again.
+  write("Middle", "middle");
+  EXPECT_TRUE(info.ClaimDataDirectory(base) == expected);
+  EXPECT_TRUE(read(expected) == "old");
+  EXPECT_TRUE(read(base / "Middle" / "user") == "middle");
+
+  // The first name in the list wins, and other files next to it stay.
+  fs::remove_all(base / "New_ Name");
+  write("Old", "old");
+  std::ofstream(base / "Middle" / "other.txt") << "x";
+  EXPECT_TRUE(read(info.ClaimDataDirectory(base)) == "middle");
+  EXPECT_TRUE(fs::exists(base / "Middle" / "other.txt"));
+  EXPECT_TRUE(read(base / "Old" / "user") == "old");
+
+  // Better the old place than an empty one, when they cannot be moved.
+  fs::remove_all(base / "New_ Name");
+  std::ofstream(base / "New_ Name") << "in the way";
+  EXPECT_TRUE(info.ClaimDataDirectory(base) == base / "Old" / "user");
+  EXPECT_TRUE(read(base / "Old" / "user") == "old");
+  fs::remove_all(base);
+}
+
 WIESEL_TEST(UserFilesHoldAnyBytesAndAreListed) {
   UserFiles files("list");
   std::string bytes;

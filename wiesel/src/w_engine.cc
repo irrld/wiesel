@@ -400,9 +400,9 @@ void Engine::SetGameInfo(std::shared_ptr<GameInfo> info) {
   try {
     std::filesystem::path directory = properties_.game_data_path;
     if (directory.empty()) {
-      directory =
-          urkern::GetUserDataDirectory(game_info_->DataDirectoryName()) /
-          "user";
+      directory = game_info_->ClaimDataDirectory(
+          urkern::GetUserDataDirectory(EngineProperties::kUserDataName)
+              .parent_path());
     }
     std::filesystem::create_directories(directory);
     vfs_->Mount(VirtualFileSystem::kUserMount, directory);
