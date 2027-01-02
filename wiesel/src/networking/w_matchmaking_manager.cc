@@ -11,8 +11,13 @@
 #include "networking/w_matchmaking_manager.h"
 
 #include "util/w_logger.h"
+#include "util/w_platform.h"
 
 namespace wiesel {
+
+#if defined(__APPLE__) && defined(WIESEL_PHONE)
+void AskForLocalNetworkIos();
+#endif
 
 namespace {
 
@@ -366,6 +371,13 @@ std::vector<std::string> MatchmakingManager::MissingPeers() const {
 
 void MatchmakingManager::WhenGathered(const char* request,
                                       std::function<void()> action) {
+#if defined(__APPLE__) && defined(WIESEL_PHONE)
+  // Now it makes sense to the player. Otherwise the question would come up
+  // while the connections to the others are made, and hold them up.
+  if (client_.is_online() && !config_.relay_only) {
+    AskForLocalNetworkIos();
+  }
+#endif
   if (sent_ || !client_.is_online()) {
     action();  // offline, the client refuses it
   } else {
